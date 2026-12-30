@@ -48,6 +48,8 @@ ol {
 .stage {
   min-height: 100vh;
   min-height: 100svh;
+  /* Phones: the page shows through behind the browser bar, so keep the list out of there */
+  margin-bottom: calc(100lvh - 100svh);
   padding: var(--pad);
   padding-top: max(18px, var(--pad) * 0.55);
   display: flex;
