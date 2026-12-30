@@ -1,348 +1,302 @@
-/* This was entirely done with ChatGPT because I hate CSS <3 */
-
 :root {
-  --bg: #ffffff;
-  --fg: #111111;
-  --muted: #444444;
-  --muted2: #666666;
-  --border: #eeeeee;
-  --panel: #ffffff;
+  color-scheme: light dark;
 
-  --input-bg: #ffffff;
-  --input-fg: #111111;
+  --bg: #e6ece7;
+  --fg: #0c2624;
+  --muted: #4d6561;
+  --line: #c3d0c9;
+  --bar: #9fb3ab;
+  --new: #b93a0c; /* anything already in the new year */
 
-  --highlight: #fff6cc;
-
-  /* subtle “card” fill for emphasis */
-  --soft: rgba(0, 0, 0, 0.045);
-  --shadow: 0 10px 30px rgba(0, 0, 0, 0.12);
+  --pad: clamp(18px, 3.2vw, 72px);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0e0e0e;
-    --fg: #eeeeee;
-    --muted: #aaaaaa;
-    --muted2: #9a9a9a;
-    --border: #222222;
-    --panel: #0e0e0e;
-
-    --input-bg: #141414;
-    --input-fg: #eeeeee;
-
-    --highlight: #3a3300;
-
-    --soft: rgba(255, 255, 255, 0.06);
-    --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    --bg: #0c2624;
+    --fg: #f0eee2;
+    --muted: #93aba5;
+    --line: #23413d;
+    --bar: #4a6a65;
+    --new: #ffb52e;
   }
 }
 
-/* Base */
 * {
   box-sizing: border-box;
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
 body {
-  font-family: system-ui, sans-serif;
-  margin: 20px;
+  margin: 0;
   background: var(--bg);
   color: var(--fg);
+  /* DIN, as on road signs and departure boards; preinstalled on Windows and Apple */
+  font-family: Bahnschrift, "DIN Alternate", "Roboto", system-ui, sans-serif;
+  font-size: clamp(15px, 0.6vw + 9px, 26px);
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+}
+
+h1,
+p,
+ol {
+  margin: 0;
+  padding: 0;
+}
+
+/* ---------- First screen ---------- */
+.stage {
+  min-height: 100vh;
+  min-height: 100svh;
+  padding: var(--pad);
+  display: flex;
+  flex-direction: column;
+  gap: 3vh;
+}
+
+.top,
+.waveNote {
+  display: flex;
+  justify-content: space-between;
+  gap: 1.5em;
 }
 
 h1 {
-  margin: 0 0 14px 0;
-}
-
-/* Layout: desktop two-column, mobile stacks */
-.layout {
-  display: grid;
-  grid-template-columns: minmax(200px, 350px) 1fr;
-  gap: 18px;
-  align-items: start;
-}
-
-.infoPanel {
-  position: sticky;
-  top: 12px;
-
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  background: var(--panel);
-  box-shadow: var(--shadow);
-
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-
-  /* Key: feels substantial, but not “giant” */
-  min-height: min(220px, calc(100vh - 100px));
-}
-
-/* Optional but nice: visual structure instead of empty space */
-.infoHeader {
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--border);
-}
-
-.infoMain {
-  padding-top: 6px;
-}
-
-/* Key: CTA sits at bottom only if there's extra height */
-.infoNextWrap {
-  margin-top: auto;
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--soft);
-}
-
-.infoHint {
-  opacity: 0.9;
-}
-
-.infoMeta {
-  opacity: 0.95;
-}
-
-.infoBig {
-  font-size: 22px;
-  font-weight: 800;
-  line-height: 1.2;
-  letter-spacing: -0.01em;
-  font-variant-numeric: tabular-nums;
-}
-
-.infoNextWrap:hover {
-  transform: translateY(-1px);
-  filter: brightness(1.02);
-}
-
-.infoNextWrap:focus {
-  outline: 2px solid var(--muted2);
-  outline-offset: 3px;
-}
-
-.infoNextWrap.disabled {
-  opacity: 0.55;
-  cursor: default;
-  pointer-events: none;
-  transform: none;
-  filter: none;
-}
-
-.infoNext {
-  font-size: 24px;
-  font-weight: 900;
-  line-height: 1.15;
-  letter-spacing: -0.01em;
-  font-variant-numeric: tabular-nums;
-}
-
-.infoWhen {
-  margin-top: 6px;
-}
-
-.listPanel {
-  min-width: 0;
-}
-
-/* Controls */
-.controls {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  margin-bottom: 12px;
-  flex-wrap: wrap;
-}
-
-/* Push the button right on desktop */
-.controls button {
-  margin-left: auto;
-}
-
-label.dedupe {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  line-height: 1.25;
-  user-select: none;
-  cursor: pointer;
-  margin: 0;
-}
-
-/* Checkbox: keep it normal + aligned */
-label.dedupe input[type="checkbox"] {
-  width: 16px;
-  height: 16px;
-  padding: 0;
-  margin: 0;
-  transform: translateY(1px);
-  accent-color: var(--muted2); /* optional, looks nice in dark mode too */
-}
-
-/* Input styling (fixes the “white box in dark mode”) */
-#filter {
-  padding: 8px;
-  width: 340px;
-  max-width: 100%;
-  background: var(--input-bg);
-  color: var(--input-fg);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-}
-
-#filter::placeholder {
-  color: var(--muted2);
-}
-
-button#jumpNext {
-  padding: 8px 10px;
-  border: 1px solid var(--border);
-  background: var(--input-bg);
-  color: var(--input-fg);
-  border-radius: 8px;
-  cursor: pointer;
-}
-
-button#jumpNext:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.small {
-  color: var(--muted2);
-  font-size: 12px;
-  margin: 0;
-}
-
-/* Rows */
-.row {
-  display: flex;
-  gap: 12px;
-  align-items: baseline;
-  padding: 8px 0;
-  border-bottom: 1px solid var(--border);
-  scroll-margin-top: 16px;
-}
-
-.zone {
-  min-width: 260px;
+  font-size: inherit;
   font-weight: 600;
 }
 
-.meta {
-  min-width: 240px;
+#utcLine,
+.waveNote {
   color: var(--muted);
 }
 
-.count {
-  font-variant-numeric: tabular-nums;
+.hero {
+  margin: auto 0;
 }
 
-.done {
-  opacity: 0.55;
+.lead,
+.places {
+  font-size: clamp(20px, 2.5vw, 60px);
+  line-height: 1.2;
+  text-wrap: balance;
 }
 
-.next {
-  background: var(--highlight);
+.lead {
+  color: var(--muted);
 }
 
-.progressBar {
-  height: 10px;
-  border-radius: 999px;
-  background: var(--soft);
-  border: 1px solid var(--border);
+.countdown {
+  /* pull the first digit onto the left text edge */
+  margin-left: -0.04em;
+  font-size: min(22vw, 38vh);
+  font-weight: 600;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.countdown.long {
+  font-size: min(13.5vw, 38vh);
+}
+
+/* ---------- Wave ---------- */
+#crossedLine {
+  flex: none;
+}
+
+#waveInfo {
   overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.progressFill {
-  height: 100%;
-  width: 0%;
-  background: var(--muted2);
-  border-radius: 999px;
-  transition: width 250ms ease;
+.bars {
+  position: relative;
+  height: 22vh;
+  margin-top: 1em;
+  border-bottom: 1px solid var(--bar);
+  cursor: pointer;
 }
 
-/* Stack layout on smaller screens */
-@media (max-width: 990px) {
-  .layout {
-    grid-template-columns: 1fr;
-  }
+.bar {
+  position: absolute;
+  bottom: 0;
+  width: 0.75%;
+  min-height: 3px;
+  transform: translateX(-50%);
+  background: var(--bar);
+}
 
-  /* keep the info panel visible at the top while you scroll on mobile */
-  .infoPanel {
-    min-height: unset;
-    position: static;
-  }
-  /* On smaller screens, don't force the button to the far right */
-  .controls button {
-    margin-left: 0;
-  }
+.bar.done {
+  background: var(--new);
+}
 
-  /* scrolling to "next" shouldn't hide behind the sticky panel */
+.bar.next,
+.bar.hover {
+  background: var(--fg);
+}
+
+.bar.dim {
+  opacity: 0.3;
+}
+
+.now {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--fg);
+}
+
+.axis {
+  position: relative;
+  height: 1.6em;
+  margin-top: 0.4em;
+  color: var(--muted);
+}
+
+.axis span {
+  position: absolute;
+  transform: translateX(-50%);
+}
+
+/* ---------- List ---------- */
+.listPanel {
+  max-width: 76em;
+  padding: var(--pad);
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1em 1.8em;
+  margin-bottom: 1.6em;
+}
+
+#filter,
+#jumpNext {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--muted);
+  border-radius: 0;
+  padding: 0.5em 0;
+}
+
+#filter {
+  flex: 0 1 22em;
+  min-width: 0;
+}
+
+#filter::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+#jumpNext {
+  margin-left: auto;
+  cursor: pointer;
+}
+
+#jumpNext:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 2px solid var(--new);
+  outline-offset: 4px;
+}
+
+.dedupe {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6em;
+  cursor: pointer;
+}
+
+.dedupe input {
+  width: 1.1em;
+  height: 1.1em;
+  margin: 0;
+  accent-color: var(--new);
+}
+
+#list {
+  list-style: none;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 5em 1fr auto;
+  gap: 1.2em;
+  padding: 0.85em 0;
+  border-top: 1px solid var(--line);
+}
+
+.row small {
+  display: block;
+  font-size: 0.82em;
+  color: var(--muted);
+}
+
+.zone {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.count {
+  color: var(--muted);
+}
+
+.row.done .count {
+  color: var(--new);
+}
+
+.row.next {
+  border-top: 2px solid var(--fg);
+}
+
+.row.next .time,
+.row.next .zone,
+.row.next .count {
+  color: var(--fg);
+  font-weight: 700;
+}
+
+.row.next small {
+  font-weight: 400;
+}
+
+@media (max-width: 600px) {
   .row {
-    scroll-margin-top: 160px;
-  }
-}
-
-/* Mobile: general */
-@media (max-width: 700px) {
-  .row {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 6px;
+    grid-template-columns: 3.4em 1fr auto;
+    gap: 0.8em;
   }
 
-  .zone,
-  .meta,
-  .count {
-    min-width: unset;
-    width: 100%;
-  }
-
-  input {
-    width: 100%;
-  }
-}
-
-/* Mobile: iPhone/Android widths (extra polish) */
-@media (max-width: 520px) {
-  body {
-    margin: 12px;
-  }
-
-  h1 {
-    font-size: 20px;
-    line-height: 1.2;
-    margin-bottom: 10px;
+  #filter {
+    flex-basis: 100%;
+    font-size: 16px; /* below 16px iOS zooms in on focus */
   }
 
   .controls {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 10px;
+    justify-content: space-between;
   }
 
-  .controls button {
-    width: 100%;
+  .axis {
+    font-size: 0.85em;
   }
+}
 
-  .infoBig {
-    font-size: 20px;
-  }
-  .infoNext {
-    font-size: 22px;
-  }
-
-  .zone {
-    font-size: 14px;
-  }
-
-  .meta,
-  .count {
-    font-size: 12px;
-    line-height: 1.25;
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
   }
 }

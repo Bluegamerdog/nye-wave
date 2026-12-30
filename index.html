@@ -3,57 +3,58 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title id="tabTitle">NYE – Timezone Wave</title>
+    <meta name="theme-color" content="#0c2624" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#e6ece7" media="(prefers-color-scheme: light)" />
+    <title>NYE – Timezone Wave</title>
 
-    <!-- <script src="https://cdn.jsdelivr.net/npm/luxon@3/build/global/luxon.min.js"></script> -->
     <script src="./vendor/luxon.min.js"></script>
 
-    <link rel="stylesheet" href="./styles.css?v=0.2.0" />
+    <link rel="stylesheet" href="./styles.css?v=0.3.0" />
   </head>
 
   <body>
-    <h1 id="pageTitle">NYE - Midnight Wave by Timezone</h1>
+    <!-- First screen: everything you need from across the room -->
+    <section class="stage">
+      <header class="top">
+        <h1 id="pageTitle">NYE</h1>
+        <div id="utcLine"></div>
+      </header>
 
-    <div class="layout">
-      <!-- Left: main info panel -->
-      <aside class="infoPanel">
-        <div class="infoHeader">
-          <div class="infoMeta small" id="showingLine">Loading…</div>
-          <div class="infoMeta small" id="utcLine"></div>
+      <div class="hero">
+        <p class="lead" id="nextLead">Loading…</p>
+        <div class="countdown" id="countdown" role="timer"></div>
+        <p class="places" id="nextPlaces"></p>
+      </div>
+
+      <div class="wave">
+        <div class="waveNote">
+          <span id="crossedLine"></span>
+          <span id="waveInfo"></span>
         </div>
+        <div class="bars" id="bars" aria-hidden="true"></div>
+        <div class="axis" id="axis" aria-hidden="true"></div>
+      </div>
+    </section>
 
-        <div class="infoMain">
-          <div class="infoBig" id="crossedLine">Loading…</div>
-          <div class="progressBar" aria-hidden="true">
-            <div class="progressFill" id="progressFill"></div>
-          </div>
-          <div class="small infoHint">Click the “Next in...” card to jump</div>
-        </div>
+    <main class="listPanel">
+      <div class="controls">
+        <input
+          id="filter"
+          type="search"
+          aria-label="Filter timezones"
+          placeholder="Filter: Berlin, Pacific, UTC…"
+        />
+        <label class="dedupe">
+          <input id="dedupe" type="checkbox" checked />
+          <span>Group zones that flip together</span>
+        </label>
+        <button id="jumpNext" type="button">Jump to next</button>
+      </div>
 
-        <div class="infoNextWrap" id="jumpNextInfo" role="button" tabindex="0">
-          <div class="infoNext" id="nextLine">Loading…</div>
-          <div class="infoWhen small" id="nextWhen"></div>
-        </div>
-      </aside>
+      <p id="empty" hidden></p>
+      <ol id="list"></ol>
+    </main>
 
-      <!-- Right: controls + list -->
-      <main class="listPanel">
-        <div class="controls">
-          <input
-            id="filter"
-            placeholder="Filter (e.g. Berlin, Pacific, UTC…)"
-          />
-          <label class="dedupe">
-            <input id="dedupe" type="checkbox" checked />
-            <span>group zones that flip at the same moment</span>
-          </label>
-          <button id="jumpNext" type="button">Jump to next</button>
-        </div>
-
-        <div id="list"></div>
-      </main>
-    </div>
-
-    <script src="./app.js?v=0.2.0"></script>
+    <script src="./app.js?v=0.3.0"></script>
   </body>
 </html>

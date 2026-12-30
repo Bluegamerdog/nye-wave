@@ -1,258 +1,291 @@
-const { DateTime, Duration } = luxon;
+const { DateTime } = luxon;
+
+const HOUR = 3_600_000;
+const HOME_ZONE = "Europe/Berlin";
 
 // ---------- Year automation ----------
-function getTargetYearUtcNow() {
-    // "next new year" relative to current time in UTC
+function getTargetYear() {
+    // Stay on the current wave for all of Jan 1 UTC: the Americas and the
+    // Pacific are still crossing for ~12 hours after UTC midnight.
     const now = DateTime.utc();
-    return now.year + 1;
-}
-
-function getTargetLocalMidnightObject(year) {
-    return { year, month: 1, day: 1, hour: 0, minute: 0, second: 0 };
+    return now.month === 1 && now.day === 1 ? now.year : now.year + 1;
 }
 
 // ---------- Timezones ----------
 const zones = Intl.supportedValuesOf ? Intl.supportedValuesOf("timeZone") : ["UTC"];
 
-function buildEvents(targetYear) {
-    const TARGET = getTargetLocalMidnightObject(targetYear);
+// Browsers still report some outdated city names
+const RENAMED = {
+    Calcutta: "Kolkata",
+    Katmandu: "Kathmandu",
+    Rangoon: "Yangon",
+    Saigon: "Ho Chi Minh City",
+    Kiev: "Kyiv",
+    Godthab: "Nuuk",
+};
 
-    const items = zones
+// Shown first when many zones flip together, so people see places they know
+const WELL_KNOWN = [
+    "Kiritimati", "Auckland", "Fiji", "Sydney", "Melbourne", "Brisbane", "Adelaide", "Darwin",
+    "Tokyo", "Seoul", "Shanghai", "Singapore", "Hong Kong", "Bangkok", "Jakarta", "Ho Chi Minh City",
+    "Dhaka", "Kolkata", "Colombo", "Karachi", "Tashkent", "Dubai", "Baku", "Istanbul", "Moscow", "Riyadh",
+    "Athens", "Cairo", "Helsinki", "Berlin", "Paris", "Rome", "Madrid", "London", "Dublin", "Lisbon",
+    "Azores", "Cape Verde", "Nuuk", "Sao Paulo", "Buenos Aires", "Santiago", "Halifax", "Caracas",
+    "New York", "Toronto", "Havana", "Chicago", "Mexico City", "Denver", "Phoenix",
+    "Los Angeles", "Vancouver", "Anchorage", "Honolulu", "Pago Pago",
+];
+
+function cityName(zone) {
+    const name = zone.split("/").pop().replace(/_/g, " ");
+    return RENAMED[name] ?? name;
+}
+
+function rank(city) {
+    const i = WELL_KNOWN.indexOf(city);
+    return i < 0 ? WELL_KNOWN.length : i;
+}
+
+function buildEvents(year) {
+    return zones
         .map((zone) => {
-            const zdt = DateTime.fromObject(TARGET, { zone });
-            if (!zdt.isValid) return null;
-
-            return {
-                zone,
-                utcMillis: zdt.toUTC().toMillis(),
-                offsetMin: zdt.offset,
-            };
+            const midnight = DateTime.fromObject({ year, month: 1, day: 1 }, { zone });
+            if (!midnight.isValid) return null;
+            return { zone, city: cityName(zone), utcMillis: midnight.toMillis(), offsetMin: midnight.offset };
         })
-        .filter(Boolean);
-
-    items.sort((a, b) => a.utcMillis - b.utcMillis);
-    return items;
+        .filter(Boolean)
+        .sort((a, b) => a.utcMillis - b.utcMillis || rank(a.city) - rank(b.city));
 }
 
 function groupByMoment(items) {
     const groups = [];
     for (const it of items) {
         const last = groups[groups.length - 1];
-        if (last && last.utcMillis === it.utcMillis) last.zones.push(it.zone);
-        else groups.push({ utcMillis: it.utcMillis, zones: [it.zone], offsetMin: it.offsetMin });
+        if (last && last.utcMillis === it.utcMillis) last.items.push(it);
+        else groups.push({ utcMillis: it.utcMillis, offsetMin: it.offsetMin, items: [it] });
     }
     return groups;
 }
 
 // ---------- Formatting helpers ----------
 function fmtOffset(min) {
-    const sign = min >= 0 ? "+" : "-";
     const abs = Math.abs(min);
     const hh = String(Math.floor(abs / 60)).padStart(2, "0");
     const mm = String(abs % 60).padStart(2, "0");
-    return `UTC${sign}${hh}:${mm}`;
-}
-
-function escapeHtml(s) {
-    return s.replace(/[&<>"']/g, (c) => ({
-        "&": "&amp;",
-        "<": "&lt;",
-        ">": "&gt;",
-        '"': "&quot;",
-        "'": "&#39;",
-    }[c]));
+    return `UTC${min >= 0 ? "+" : "-"}${hh}:${mm}`;
 }
 
 function fmtCountdown(ms) {
-    if (ms <= 0) return "—";
-    return Duration.fromMillis(ms).shiftTo("hours", "minutes", "seconds").toFormat("hh:mm:ss");
+    const s = Math.ceil(ms / 1000);
+    const pad = (n) => String(n).padStart(2, "0");
+    const days = Math.floor(s / 86400);
+    const hours = Math.floor(s / 3600) % 24;
+    return `${days ? days + "d " : ""}${pad(hours)}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`;
+}
+
+function fmtPlaces(items, max) {
+    // Never end on "and 1 more", just name it
+    const shown = items.length <= max + 1 ? items : items.slice(0, max);
+    const names = shown.map((x) => x.city).join(", ");
+    const rest = items.length - shown.length;
+    return rest ? `${names} and ${rest} more` : names;
+}
+
+function fmtTime(ms, zone, format = "HH:mm") {
+    return DateTime.fromMillis(ms, { zone }).toFormat(format);
 }
 
 // ---------- DOM ----------
-const elFilter = document.getElementById("filter");
-const elDedupe = document.getElementById("dedupe");
-const elList = document.getElementById("list");
-const elPageTitle = document.getElementById("pageTitle");
-const elJumpNext = document.getElementById("jumpNext");
-const elJumpNextInfo = document.getElementById("jumpNextInfo");
-const elProgressFill = document.getElementById("progressFill");
+const $ = (id) => document.getElementById(id);
+const elFilter = $("filter");
+const elDedupe = $("dedupe");
+const elList = $("list");
+const elEmpty = $("empty");
+const elJumpNext = $("jumpNext");
+const elUtcLine = $("utcLine");
+const elNextLead = $("nextLead");
+const elCountdown = $("countdown");
+const elNextPlaces = $("nextPlaces");
+const elCrossedLine = $("crossedLine");
+const elWaveInfo = $("waveInfo");
+const elBars = $("bars");
+const elAxis = $("axis");
 
-
-// Left panel elements
-const elShowingLine = document.getElementById("showingLine");
-const elUtcLine = document.getElementById("utcLine");
-const elCrossedLine = document.getElementById("crossedLine");
-const elNextLine = document.getElementById("nextLine");
-const elNextWhen = document.getElementById("nextWhen");
-
-// ---------- Init ----------
-let targetYear = getTargetYearUtcNow();
-let allItems = buildEvents(targetYear);
-let lastNextRowId = null;
-
-function syncTitles() {
-    const title = `NYE ${targetYear} – Timezone Wave`;
-    document.title = title;
-    if (elPageTitle) elPageTitle.textContent = `NYE ${targetYear} – Midnight Wave by Timezone`;
+function make(tag, className, text) {
+    const el = document.createElement(tag);
+    if (className) el.className = className;
+    if (text !== undefined) el.textContent = text;
+    return el;
 }
 
-syncTitles();
+// ---------- State ----------
+let targetYear;
+let allItems = [];
+let rows = []; // list rows: { utcMillis, el, elCount }
+let moments = []; // filtered groups, drive the hero
+let bars = []; // every moment: { group, el }
+let waveStart, waveEnd;
+const elNow = make("div", "now");
 
-function render() {
-    const nowUtc = DateTime.utc();
+const wavePos = (ms) => `${((ms - waveStart) / (waveEnd - waveStart)) * 100}%`;
 
-    // If we crossed into the target year already (in UTC), roll forward automatically
-    if (nowUtc.year >= targetYear) {
-        targetYear = getTargetYearUtcNow();
-        allItems = buildEvents(targetYear);
-        syncTitles();
-    }
+// ---------- Build (only when year / filter / grouping change) ----------
+function buildYear() {
+    targetYear = getTargetYear();
+    allItems = buildEvents(targetYear);
+    document.title = `NYE ${targetYear} – Timezone Wave`;
+    $("pageTitle").textContent = `NYE ${targetYear}`;
+    buildWave();
+    buildList();
+}
 
-    const now = nowUtc.toMillis();
-    const filter = (elFilter?.value ?? "").trim().toLowerCase();
-    const dedupe = !!elDedupe?.checked;
+function buildWave() {
+    const groups = groupByMoment(allItems);
+    const tallest = Math.max(...groups.map((g) => g.items.length));
+    waveStart = groups[0].utcMillis - HOUR / 2;
+    waveEnd = groups[groups.length - 1].utcMillis + HOUR / 2;
 
-    let itemsToShow = allItems;
-    if (filter) itemsToShow = itemsToShow.filter((x) => x.zone.toLowerCase().includes(filter));
-
-    let rows;
-    if (dedupe) {
-        rows = groupByMoment(itemsToShow).map((g) => ({
-            utcMillis: g.utcMillis,
-            zoneLabel: g.zones.length === 1 ? g.zones[0] : `${g.zones.length} zones`,
-            zoneDetail:
-                g.zones.length === 1
-                    ? ""
-                    : g.zones.slice(0, 8).join(", ") + (g.zones.length > 8 ? ", …" : ""),
-            offsetMin: g.offsetMin,
-        }));
-    } else {
-        rows = itemsToShow.map((x) => ({
-            utcMillis: x.utcMillis,
-            zoneLabel: x.zone,
-            zoneDetail: "",
-            offsetMin: x.offsetMin,
-        }));
-    }
-
-    // Empty state (e.g. filter too strict)
-    if (rows.length === 0) {
-        if (elShowingLine) elShowingLine.textContent = `No matches for “${filter}”`;
-        if (elUtcLine) elUtcLine.textContent = `Current UTC: ${nowUtc.toISO({ suppressMilliseconds: true })}`;
-        if (elCrossedLine) elCrossedLine.textContent = "";
-        if (elNextLine) elNextLine.textContent = "";
-        if (elNextWhen) elNextWhen.textContent = "";
-
-        if (elList) elList.innerHTML = "";
-        lastNextRowId = null;
-        if (elJumpNext) elJumpNext.disabled = true;
-        return;
-    }
-
-    // Next upcoming row
-    let nextIdx = rows.findIndex((r) => r.utcMillis > now);
-    if (nextIdx < 0) nextIdx = rows.length - 1;
-
-    // Progress (row-based, as-is)
-    const crossed = rows.filter((r) => r.utcMillis <= now).length;
-    const total = rows.length;
-
-    if (elProgressFill) {
-        const pct = total ? (crossed / total) : 0;
-        elProgressFill.style.width = `${Math.round(pct * 100)}%`;
-    }
-
-    const nextRow = rows[nextIdx];
-    const nextIn = nextRow ? nextRow.utcMillis - now : 0;
-    const nextUtcStr = nextRow
-        ? DateTime.fromMillis(nextRow.utcMillis, { zone: "utc" }).toFormat("yyyy-LL-dd HH:mm:ss 'UTC'")
-        : "—";
-
-    // Left panel formatting
-    if (elShowingLine) {
-        elShowingLine.textContent =
-            `Showing ${rows.length} ${dedupe ? "entries (grouped)" : "timezones"} out of ${zones.length}`;
-    }
-    if (elUtcLine) {
-        elUtcLine.textContent = `Current UTC: ${nowUtc.toISO({ suppressMilliseconds: true })}`;
-    }
-    if (elCrossedLine) {
-        elCrossedLine.textContent = `${crossed} / ${total} crossed into ${targetYear}`;
-    }
-    if (elNextLine) {
-        elNextLine.textContent = nextRow && nextIn > 0 ? `Next in ${fmtCountdown(nextIn)}` : `All done for ${targetYear}`;
-    }
-    if (elNextWhen) {
-        elNextWhen.textContent = nextRow && nextIn > 0 ? `(${nextUtcStr})` : "";
-    }
-
-    // Track jump target
-    lastNextRowId = `row-${nextIdx + 1}`;
-    const enabled = (nextRow && nextIn > 0);
-
-    if (elJumpNext) elJumpNext.disabled = !enabled;
-
-    if (elJumpNextInfo) {
-        elJumpNextInfo.classList.toggle("disabled", !enabled);
-        elJumpNextInfo.setAttribute("aria-disabled", String(!enabled));
-    }
-
-
-    // Render list
-    if (elList) elList.innerHTML = "";
-
-    rows.forEach((r, idx) => {
-        const dtUtc = DateTime.fromMillis(r.utcMillis, { zone: "utc" });
-        const diff = r.utcMillis - now;
-
-        const row = document.createElement("div");
-        row.className = "row";
-        row.id = `row-${idx + 1}`;
-
-        if (diff <= 0) row.classList.add("done");
-        if (idx === nextIdx && diff > 0) row.classList.add("next");
-
-        const localInBerlin = dtUtc.setZone("Europe/Berlin").toFormat("yyyy-LL-dd HH:mm:ss 'Berlin'");
-        const utcStr = dtUtc.toFormat("yyyy-LL-dd HH:mm:ss 'UTC'");
-        const countdown = diff > 0 ? fmtCountdown(diff) : "—";
-
-        row.innerHTML = `
-      <div class="zone">${idx + 1}. ${escapeHtml(r.zoneLabel)}</div>
-      <div class="meta">${fmtOffset(r.offsetMin)} • ${utcStr} • ${localInBerlin}</div>
-      <div class="count">${diff > 0 ? "in " + countdown : "passed"}</div>
-    `;
-
-        if (r.zoneDetail) {
-            const detail = document.createElement("div");
-            detail.className = "small";
-            detail.style.marginLeft = "18px";
-            detail.textContent = r.zoneDetail;
-
-            const wrap = document.createElement("div");
-            wrap.style.width = "100%";
-            wrap.appendChild(row);
-            wrap.appendChild(detail);
-            elList?.appendChild(wrap);
-        } else {
-            elList?.appendChild(row);
-        }
+    elBars.replaceChildren(elNow);
+    bars = groups.map((group) => {
+        const el = make("div", "bar");
+        el.style.left = wavePos(group.utcMillis);
+        el.style.height = `${(group.items.length / tallest) * 100}%`;
+        elBars.append(el);
+        return { group, el };
     });
+
+    elAxis.replaceChildren();
+    for (let t = Math.ceil(waveStart / HOUR) * HOUR; t <= waveEnd; t += HOUR) {
+        if (DateTime.fromMillis(t, { zone: HOME_ZONE }).hour % 6) continue;
+        const tick = make("span", "", fmtTime(t, HOME_ZONE));
+        tick.style.left = wavePos(t);
+        elAxis.append(tick);
+    }
 }
 
+function buildList() {
+    const filter = elFilter.value.trim().toLowerCase();
+    const items = allItems.filter((x) => `${x.zone} ${x.city}`.toLowerCase().includes(filter));
+    moments = groupByMoment(items);
 
-function jumpToNext() {
-    if (!lastNextRowId) return;
-    const target = document.getElementById(lastNextRowId);
-    if (!target) return;
-    target.scrollIntoView({ behavior: "smooth", block: "start" });
+    const matching = new Set(moments.map((g) => g.utcMillis));
+    for (const { group, el } of bars) el.classList.toggle("dim", !matching.has(group.utcMillis));
+
+    const entries = elDedupe.checked
+        ? moments
+        : items.map((it) => ({ utcMillis: it.utcMillis, offsetMin: it.offsetMin, items: [it] }));
+
+    rows = entries.map((entry) => {
+        const el = make("li", "row");
+        const time = make("div", "time", fmtTime(entry.utcMillis, HOME_ZONE));
+        time.append(make("small", "", fmtTime(entry.utcMillis, HOME_ZONE, "d LLL")));
+
+        const zone = make("div", "zone", fmtPlaces(entry.items, 5));
+        const utc = fmtTime(entry.utcMillis, "utc", "d LLL HH:mm 'UTC'");
+        const name = entry.items.length === 1 ? `${entry.items[0].zone}, ` : "";
+        zone.append(make("small", "", `${name}${fmtOffset(entry.offsetMin)}, flips at ${utc}`));
+
+        const elCount = make("div", "count");
+        el.append(time, zone, elCount);
+        return { utcMillis: entry.utcMillis, el, elCount };
+    });
+
+    elList.replaceChildren(...rows.map((r) => r.el));
+    elEmpty.hidden = rows.length > 0;
+    elEmpty.textContent = `No timezone matches “${elFilter.value.trim()}”.`;
+    tick();
 }
 
-// Click
-elJumpNext?.addEventListener("click", jumpToNext);
-elJumpNextInfo?.addEventListener("click", jumpToNext);
+// ---------- Tick (every second) ----------
+function setText(el, text) {
+    if (el.textContent !== text) el.textContent = text;
+}
 
-elFilter?.addEventListener("input", render);
-elDedupe?.addEventListener("change", render);
+function tick() {
+    const now = Date.now();
+    const next = moments.find((g) => g.utcMillis > now);
 
-render();
-setInterval(render, 1000);
+    setText(elUtcLine, `${fmtTime(now, "utc", "HH:mm:ss")} UTC`);
+
+    // Hero
+    if (next) {
+        setText(elNextLead, `Next into ${targetYear}`);
+        setText(elCountdown, fmtCountdown(next.utcMillis - now));
+        setText(elNextPlaces, fmtPlaces(next.items, 3));
+    } else if (moments.length) {
+        setText(elNextLead, elFilter.value.trim() ? "Already there" : "The whole world is in");
+        setText(elCountdown, String(targetYear));
+        setText(elNextPlaces, "Happy New Year");
+    } else {
+        setText(elNextLead, "No matching timezone");
+        setText(elCountdown, "--:--:--");
+        setText(elNextPlaces, "");
+    }
+    elCountdown.classList.toggle("long", elCountdown.textContent.length > 8);
+
+    // Wave
+    const crossed = moments.reduce((n, g) => n + (g.utcMillis <= now ? g.items.length : 0), 0);
+    const total = moments.reduce((n, g) => n + g.items.length, 0);
+    setText(elCrossedLine, `${crossed} of ${total} zones in ${targetYear}`);
+    for (const { group, el } of bars) {
+        el.classList.toggle("done", group.utcMillis <= now);
+        el.classList.toggle("next", group.utcMillis === next?.utcMillis);
+    }
+    elNow.hidden = now < waveStart || now > waveEnd;
+    elNow.style.left = wavePos(now);
+
+    // List
+    for (const r of rows) {
+        const done = r.utcMillis <= now;
+        r.el.classList.toggle("done", done);
+        r.el.classList.toggle("next", r.utcMillis === next?.utcMillis);
+        setText(r.elCount, done ? `in ${targetYear}` : fmtCountdown(r.utcMillis - now));
+    }
+    elJumpNext.disabled = !next;
+}
+
+function loop() {
+    if (getTargetYear() !== targetYear) buildYear();
+    else tick();
+    // Re-align to the clock each time so no second gets skipped
+    setTimeout(loop, 1000 - (Date.now() % 1000));
+}
+
+// ---------- Interaction ----------
+function scrollToMoment(utcMillis) {
+    rows.find((r) => r.utcMillis === utcMillis)?.el.scrollIntoView({ block: "center" });
+}
+
+function barAt(event) {
+    const box = elBars.getBoundingClientRect();
+    const ms = waveStart + ((event.clientX - box.left) / box.width) * (waveEnd - waveStart);
+    return bars.reduce((best, b) =>
+        Math.abs(b.group.utcMillis - ms) < Math.abs(best.group.utcMillis - ms) ? b : best
+    );
+}
+
+const WAVE_HINT = "Berlin time";
+elWaveInfo.textContent = WAVE_HINT;
+
+function clearHover() {
+    for (const b of bars) b.el.classList.remove("hover");
+    elWaveInfo.textContent = WAVE_HINT;
+}
+
+elBars.addEventListener("pointermove", (e) => {
+    const { group, el } = barAt(e);
+    clearHover();
+    el.classList.add("hover");
+    elWaveInfo.textContent = `${fmtTime(group.utcMillis, HOME_ZONE)} ${fmtPlaces(group.items, 2)}`;
+});
+elBars.addEventListener("pointerleave", clearHover);
+elBars.addEventListener("click", (e) => scrollToMoment(barAt(e).group.utcMillis));
+
+elJumpNext.addEventListener("click", () => {
+    const next = moments.find((g) => g.utcMillis > Date.now());
+    if (next) scrollToMoment(next.utcMillis);
+});
+elFilter.addEventListener("input", buildList);
+elDedupe.addEventListener("change", buildList);
+
+buildYear();
+loop();
