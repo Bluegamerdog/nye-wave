@@ -26,10 +26,6 @@
   box-sizing: border-box;
 }
 
-html {
-  scroll-behavior: smooth;
-}
-
 body {
   margin: 0;
   background: var(--bg);
@@ -53,6 +49,7 @@ ol {
   min-height: 100vh;
   min-height: 100svh;
   padding: var(--pad);
+  padding-top: max(18px, var(--pad) * 0.55);
   display: flex;
   flex-direction: column;
   gap: 3vh;
@@ -75,8 +72,31 @@ h1 {
   color: var(--muted);
 }
 
+.views {
+  display: flex;
+  gap: 1.2em;
+}
+
+.views a {
+  color: var(--muted);
+  text-decoration: none;
+  padding-bottom: 0.15em;
+}
+
+.views a[aria-current] {
+  color: var(--fg);
+  border-bottom: 2px solid var(--new);
+}
+
 .hero {
   margin: auto 0;
+}
+
+/* Upright screens: fixed start, so the text stays put whatever the chart's height */
+@media (max-aspect-ratio: 1/1) {
+  .hero {
+    margin: 20vh 0 auto;
+  }
 }
 
 .lead,
@@ -93,7 +113,8 @@ h1 {
 .countdown {
   /* pull the first digit onto the left text edge */
   margin-left: -0.04em;
-  font-size: min(22vw, 38vh);
+  width: fit-content;
+  font-size: min(22vw, 34vh);
   font-weight: 600;
   line-height: 1.08;
   letter-spacing: -0.02em;
@@ -163,6 +184,227 @@ h1 {
 .axis span {
   position: absolute;
   transform: translateX(-50%);
+}
+
+/* ---------- Map ---------- */
+.worldMap {
+  display: none;
+  width: 100%;
+  max-height: 51vh;
+  margin-top: 1em;
+  cursor: pointer;
+}
+
+.land {
+  fill: var(--line);
+}
+
+.dots circle {
+  r: 1.1px;
+  fill: var(--bar);
+}
+
+.dots.done circle {
+  fill: var(--new);
+}
+
+.dots.next circle,
+.dots.hover circle {
+  r: 1.6px;
+  fill: var(--fg);
+}
+
+.columns {
+  stroke: var(--line);
+  stroke-width: 0.25px;
+}
+
+.region text {
+  font-size: 4.2px;
+  text-anchor: middle;
+  fill: var(--muted);
+}
+
+/* Two shades, so neighbouring zones stay apart without extra colours */
+.region {
+  --shade: 0%;
+}
+
+.region.odd {
+  --shade: 24%;
+}
+
+.region.half {
+  --shade: 12%;
+}
+
+.region path {
+  fill: color-mix(in srgb, var(--bar), var(--bg) var(--shade));
+  stroke: var(--bg);
+  stroke-width: 0.25px;
+}
+
+.region.done path {
+  fill: color-mix(in srgb, var(--new), var(--bg) var(--shade));
+}
+
+.region.done text {
+  fill: var(--new);
+}
+
+.region.next path,
+.region.next text,
+.region.hover path,
+.region.hover text {
+  fill: var(--fg);
+}
+
+.region.dim,
+.dots.dim {
+  opacity: 0.3;
+}
+
+.mapView #worldMap,
+.zonesView #zoneMap {
+  display: block;
+}
+
+.zonesView #worldMap {
+  display: none;
+}
+
+#zoneMap {
+  max-height: 51vh;
+}
+
+.wave {
+  position: relative;
+}
+
+.credit {
+  display: none;
+  position: absolute;
+  right: 0;
+  bottom: -1em; /* clear of the +12 label */
+  font-size: 0.8em;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.zonesView .credit {
+  display: block;
+}
+
+.mapView .bars,
+.mapView .axis {
+  display: none;
+}
+
+/* Wide screens: text moves beside the countdown so the map gets the height */
+@media (min-aspect-ratio: 1/1) {
+  .mapView .hero {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: 3vw;
+  }
+
+  .mapView .countdown {
+    grid-row: 1 / 3;
+    font-size: min(22vw, 22vh);
+  }
+
+  .mapView .countdown.long {
+    font-size: min(10vw, 16vh);
+  }
+
+  .mapView .lead {
+    grid-column: 2;
+    align-self: end;
+  }
+}
+
+/* ---------- Spotlight, from a click in the list ---------- */
+.bar,
+.dots,
+.region {
+  transition: opacity 0.35s;
+}
+
+.spotting :is(.bar, .dots, .region):not(.spot) {
+  opacity: 0.2;
+}
+
+.spotting .spot {
+  opacity: 1;
+}
+
+.bar.spot {
+  background: var(--fg);
+}
+
+.dots.spot circle {
+  r: 2.4px;
+  fill: var(--fg);
+}
+
+.region.spot path,
+.region.spot text {
+  fill: var(--fg);
+}
+
+/* ---------- Switching views ---------- */
+/* The countdown and chart glide to their new place, the rest crossfades */
+.countdown {
+  view-transition-name: countdown;
+}
+
+.wave {
+  view-transition-name: wave;
+}
+
+::view-transition-group(*) {
+  animation-duration: 0.45s;
+  animation-timing-function: cubic-bezier(0.3, 0, 0.1, 1);
+}
+
+/* ---------- The moment a timezone crosses ---------- */
+.celebrate .countdown {
+  color: var(--new);
+}
+
+/* Midnight travels west, so the wash runs right to left */
+.celebrate::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background: var(--new);
+  pointer-events: none;
+  animation: wash 2.6s cubic-bezier(0.6, 0, 0.3, 1) both;
+}
+
+.bar.fresh,
+.region.fresh path,
+.dots.fresh circle {
+  animation: pulse 1.5s ease-in-out infinite alternate;
+}
+
+.dots.fresh circle {
+  r: 2.2px;
+}
+
+@keyframes wash {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes pulse {
+  to {
+    opacity: 0.35;
+  }
 }
 
 /* ---------- List ---------- */
@@ -241,6 +483,42 @@ h1 {
   border-top: 1px solid var(--line);
 }
 
+.row.flash {
+  --glow: color-mix(in srgb, var(--new) 38%, transparent);
+  animation: flash 3s ease-in;
+}
+
+/* The side shadows let the glow reach past the text edges */
+@keyframes flash {
+  0%,
+  40% {
+    background: var(--glow);
+    box-shadow: -0.8em 0 var(--glow), 0.8em 0 var(--glow);
+  }
+}
+
+.row {
+  cursor: pointer;
+}
+
+.zone button {
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .row:hover .zone button {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.25em;
+  }
+}
+
 .row small {
   display: block;
   font-size: 0.82em;
@@ -293,10 +571,48 @@ h1 {
   .axis {
     font-size: 0.85em;
   }
+
+  .views {
+    gap: 0.8em;
+  }
+
+  .credit {
+    position: static;
+    margin-top: 0.6em;
+  }
+
+  .dots circle {
+    r: 1.6px;
+  }
+
+  .region text {
+    font-size: 9.5px;
+  }
+
+  .region .minor {
+    display: none;
+  }
+
+  .dots.next circle,
+  .dots.hover circle {
+    r: 2.2px;
+  }
+}
+
+@media (max-width: 360px) {
+  #utcLine {
+    display: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
+  .celebrate::after {
+    display: none;
+  }
+
+  .bar.fresh,
+  .region.fresh path,
+  .dots.fresh circle {
+    animation: none;
   }
 }

@@ -31,6 +31,14 @@ This makes the attack surface (hopefully) extremely small.
 
 ---
 
+## 🗺 Map data
+
+Bundled with the site. Timezone shapes (`map-zones.json`) come from
+[timezone-boundary-builder](https://github.com/evansiroky/timezone-boundary-builder), © OpenStreetMap contributors, [ODbL](https://opendatacommons.org/licenses/odbl/).
+Land outlines are from Natural Earth and city positions from the IANA tz database (public domain).
+
+---
+
 ## 🛠 Tech Stack
 
 * HTML / CSS / Vanilla JS

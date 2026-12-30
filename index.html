@@ -9,7 +9,7 @@
 
     <script src="./vendor/luxon.min.js"></script>
 
-    <link rel="stylesheet" href="./styles.css?v=0.3.0" />
+    <link rel="stylesheet" href="./styles.css?v=0.4.0" />
   </head>
 
   <body>
@@ -17,6 +17,11 @@
     <section class="stage">
       <header class="top">
         <h1 id="pageTitle">NYE</h1>
+        <nav class="views" aria-label="View">
+          <a href="#wave" id="showWave">Wave</a>
+          <a href="#map" id="showMap">Map</a>
+          <a href="#zones" id="showZones">Zones</a>
+        </nav>
         <div id="utcLine"></div>
       </header>
 
@@ -33,6 +38,9 @@
         </div>
         <div class="bars" id="bars" aria-hidden="true"></div>
         <div class="axis" id="axis" aria-hidden="true"></div>
+        <svg class="worldMap" id="worldMap" viewBox="0 0 360 137" aria-hidden="true"></svg>
+        <svg class="worldMap" id="zoneMap" viewBox="0 0 360 150" aria-hidden="true"></svg>
+        <a class="credit" href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>
       </div>
     </section>
 
@@ -42,7 +50,7 @@
           id="filter"
           type="search"
           aria-label="Filter timezones"
-          placeholder="Filter: Berlin, Pacific, UTC…"
+          placeholder="Filter: Berlin, Pacific, Tokyo…"
         />
         <label class="dedupe">
           <input id="dedupe" type="checkbox" checked />
@@ -55,6 +63,7 @@
       <ol id="list"></ol>
     </main>
 
-    <script src="./app.js?v=0.3.0"></script>
+    <script src="./map-data.js?v=0.4.0"></script>
+    <script src="./app.js?v=0.4.0"></script>
   </body>
 </html>
