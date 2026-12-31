@@ -9,7 +9,7 @@
 
     <script src="./vendor/luxon.min.js"></script>
 
-    <link rel="stylesheet" href="./styles.css?v=0.4.2" />
+    <link rel="stylesheet" href="./styles.css?v=0.5.0" />
   </head>
 
   <body>
@@ -26,7 +26,10 @@
       </header>
 
       <div class="hero">
-        <p class="lead" id="nextLead">Loading…</p>
+        <div class="leadRow">
+          <p class="lead" id="nextLead">Loading…</p>
+          <a class="watch" id="watchLink" target="_blank" rel="noopener noreferrer" hidden></a>
+        </div>
         <div class="countdown" id="countdown" role="timer"></div>
         <p class="places" id="nextPlaces"></p>
       </div>
@@ -64,6 +67,6 @@
     </main>
 
     <script src="./map-data.js?v=0.4.0"></script>
-    <script src="./app.js?v=0.4.0"></script>
+    <script src="./app.js?v=0.5.0"></script>
   </body>
 </html>

@@ -114,6 +114,24 @@ h1 {
   color: var(--muted);
 }
 
+.leadRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 1.2em;
+}
+
+.watch {
+  color: var(--new);
+  text-underline-offset: 0.25em;
+  text-decoration-thickness: 1px;
+}
+
+.zone .watch {
+  display: inline-block;
+  margin-top: 0.35em;
+}
+
 .countdown {
   /* pull the first digit onto the left text edge */
   margin-left: -0.04em;
@@ -321,7 +339,7 @@ h1 {
     font-size: min(10vw, 16vh);
   }
 
-  .mapView .lead {
+  .mapView .leadRow {
     grid-column: 2;
     align-self: end;
   }

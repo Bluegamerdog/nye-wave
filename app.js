@@ -3,6 +3,21 @@ const { DateTime } = luxon;
 const HOUR = 3_600_000;
 const HOME_ZONE = "Europe/Berlin";
 const CELEBRATE_MS = 15_000;
+const FIREWORKS_MS = 20 * 60_000; // keep offering a stream this long after midnight
+
+// Official streams, checked by hand. They get new addresses every year, so they
+// only show for the year below: update both when the next New Year comes around.
+const STREAMS_YEAR = 2027;
+const STREAMS = [
+    { zone: "Australia/Sydney", place: "Sydney", url: "https://www.youtube.com/watch?v=mz-QvjKEcxs" }, // ABC
+    { zone: "Asia/Hong_Kong", place: "Hong Kong", url: "https://www.youtube.com/watch?v=9ZmGmObEO5g" }, // Tourism Board
+    { zone: "Asia/Bangkok", place: "Bangkok", url: "https://www.youtube.com/watch?v=gb88OJ8A-IM" }, // ICONSIAM
+    { zone: "Asia/Dubai", place: "Dubai", url: "https://www.youtube.com/watch?v=e9eUa-Ab06Q" }, // Emaar
+    { zone: "Europe/Berlin", place: "Berlin", url: "https://www.zdf.de/live-tv" }, // ZDF
+    { zone: "Europe/London", place: "London", url: "https://www.youtube.com/watch?v=M-HzzLqE8O0" }, // BBC
+    { zone: "America/New_York", place: "New York", url: "https://www.youtube.com/watch?v=ndBNcbSdlQk" }, // Times Square Alliance
+    { zone: "America/Los_Angeles", place: "Las Vegas", url: "https://www.fox5vegas.com/livestream/" }, // FOX5
+];
 
 // ---------- Year automation ----------
 function getTargetYear() {
@@ -94,6 +109,11 @@ function fmtPlaces(items, max) {
     return rest ? `${names} and ${rest} more` : names;
 }
 
+function streamFor(items) {
+    if (targetYear !== STREAMS_YEAR) return undefined;
+    return STREAMS.find((s) => items.some((x) => x.zone === s.zone));
+}
+
 function fmtTime(ms, zone, format = "HH:mm") {
     return DateTime.fromMillis(ms, { zone }).toFormat(format);
 }
@@ -107,6 +127,7 @@ const elEmpty = $("empty");
 const elJumpNext = $("jumpNext");
 const elUtcLine = $("utcLine");
 const elNextLead = $("nextLead");
+const elWatchLink = $("watchLink");
 const elCountdown = $("countdown");
 const elNextPlaces = $("nextPlaces");
 const elCrossedLine = $("crossedLine");
@@ -254,6 +275,15 @@ function buildList() {
         const name = entry.items.length === 1 ? `${entry.items[0].zone}, ` : "";
         zone.append(make("small", "", `${name}${fmtOffset(entry.offsetMin)}, flips at ${utc}`));
 
+        const stream = streamFor(entry.items);
+        if (stream) {
+            const link = make("a", "watch", `Watch ${stream.place}`);
+            link.href = stream.url;
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
+            zone.append(link);
+        }
+
         const elCount = make("div", "count");
         el.append(time, zone, elCount);
         return { utcMillis: entry.utcMillis, items: entry.items, el, elCount };
@@ -296,6 +326,15 @@ function tick() {
         setText(elCountdown, "--:--:--");
         setText(elNextPlaces, "");
     }
+    // Fireworks that are still going win over the next countdown
+    const recent = moments.findLast((g) => g.utcMillis <= now && now - g.utcMillis < FIREWORKS_MS);
+    const stream = (recent && streamFor(recent.items)) ?? (next && streamFor(next.items));
+    elWatchLink.hidden = !stream;
+    if (stream && elWatchLink.href !== stream.url) {
+        elWatchLink.href = stream.url;
+        elWatchLink.textContent = `Watch ${stream.place} live`;
+    }
+
     elCountdown.classList.toggle("long", elCountdown.textContent.length > 8);
 
     // Wave
@@ -492,6 +531,7 @@ elJumpNext.addEventListener("click", () => {
     if (next) scrollToMoment(next.utcMillis);
 });
 elList.addEventListener("click", (e) => {
+    if (e.target.closest("a")) return; // stream links just open
     const row = rows.find((r) => r.el.contains(e.target));
     if (row) spotlight(row);
 });
