@@ -127,9 +127,26 @@ h1 {
   text-decoration-thickness: 1px;
 }
 
-.zone .watch {
-  display: inline-block;
-  margin-top: 0.35em;
+.side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+/* Sits in the free second line of the row; the padding is only there to be easy to tap */
+.play {
+  padding: 0.6em 0.1em 0.6em 1.6em;
+  margin: -0.35em 0 -0.6em;
+}
+
+.play svg {
+  display: block;
+  width: 0.8em;
+  fill: var(--new);
+}
+
+.play:hover svg {
+  fill: var(--fg);
 }
 
 .countdown {

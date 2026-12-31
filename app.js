@@ -10,14 +10,22 @@ const FIREWORKS_MS = 20 * 60_000; // keep offering a stream this long after midn
 const STREAMS_YEAR = 2027;
 const STREAMS = [
     { zone: "Australia/Sydney", place: "Sydney", url: "https://www.youtube.com/watch?v=mz-QvjKEcxs" }, // ABC
+    { zone: "Asia/Seoul", place: "Seoul", url: "https://www.youtube.com/watch?v=JkYBG0M-op4" }, // YTN
     { zone: "Asia/Hong_Kong", place: "Hong Kong", url: "https://www.youtube.com/watch?v=9ZmGmObEO5g" }, // Tourism Board
     { zone: "Asia/Bangkok", place: "Bangkok", url: "https://www.youtube.com/watch?v=gb88OJ8A-IM" }, // ICONSIAM
     { zone: "Asia/Dubai", place: "Dubai", url: "https://www.youtube.com/watch?v=e9eUa-Ab06Q" }, // Emaar
     { zone: "Europe/Berlin", place: "Berlin", url: "https://www.zdf.de/live-tv" }, // ZDF
     { zone: "Europe/London", place: "London", url: "https://www.youtube.com/watch?v=M-HzzLqE8O0" }, // BBC
     { zone: "America/New_York", place: "New York", url: "https://www.youtube.com/watch?v=ndBNcbSdlQk" }, // Times Square Alliance
+    { zone: "America/Chicago", place: "Chicago", url: "https://www.chicago.gov/live" }, // City of Chicago
     { zone: "America/Los_Angeles", place: "Las Vegas", url: "https://www.fox5vegas.com/livestream/" }, // FOX5
 ];
+// Offered next to the countdown when the next midnight has no stream of its own
+const WORLDWIDE = {
+    url: "https://www.youtube.com/@ABCNews/live", // ABC News (US). Channel link, since they split the night into several videos
+    from: Date.UTC(2026, 11, 31, 11),
+    until: Date.UTC(2027, 0, 1, 7, 20),
+};
 
 // ---------- Year automation ----------
 function getTargetYear() {
@@ -275,17 +283,24 @@ function buildList() {
         const name = entry.items.length === 1 ? `${entry.items[0].zone}, ` : "";
         zone.append(make("small", "", `${name}${fmtOffset(entry.offsetMin)}, flips at ${utc}`));
 
+        const elCount = make("div", "count");
+        const side = make("div", "side");
+        side.append(elCount);
+
         const stream = streamFor(entry.items);
         if (stream) {
-            const link = make("a", "watch", `Watch ${stream.place}`);
+            const link = make("a", "play");
             link.href = stream.url;
             link.target = "_blank";
             link.rel = "noopener noreferrer";
-            zone.append(link);
+            link.title = `Watch ${stream.place}`;
+            link.setAttribute("aria-label", link.title);
+            const icon = makeSvg("svg", { viewBox: "0 0 10 10", "aria-hidden": "true" });
+            icon.append(makeSvg("path", { d: "M1.5 0.5L9.5 5L1.5 9.5Z" }));
+            link.append(icon);
+            side.append(link);
         }
-
-        const elCount = make("div", "count");
-        el.append(time, zone, elCount);
+        el.append(time, zone, side);
         return { utcMillis: entry.utcMillis, items: entry.items, el, elCount };
     });
 
@@ -328,11 +343,12 @@ function tick() {
     }
     // Fireworks that are still going win over the next countdown
     const recent = moments.findLast((g) => g.utcMillis <= now && now - g.utcMillis < FIREWORKS_MS);
-    const stream = (recent && streamFor(recent.items)) ?? (next && streamFor(next.items));
+    const worldwide = next && now >= WORLDWIDE.from && now < WORLDWIDE.until ? WORLDWIDE : undefined;
+    const stream = (recent && streamFor(recent.items)) ?? (next && streamFor(next.items)) ?? worldwide;
     elWatchLink.hidden = !stream;
     if (stream && elWatchLink.href !== stream.url) {
         elWatchLink.href = stream.url;
-        elWatchLink.textContent = `Watch ${stream.place} live`;
+        elWatchLink.textContent = stream.place ? `Watch ${stream.place} live` : "Watch worldwide";
     }
 
     elCountdown.classList.toggle("long", elCountdown.textContent.length > 8);
